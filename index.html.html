@@ -1,0 +1,1019 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>*{box-sizing:border-box}body{margin:0}</style></head><body>
+<title>MIIT Hostel Link</title>
+<meta name="claude:search" content="Interactive prototype of a 6-seat MPV taxi service between UniKL MIIT and student hostels in Kuala Lumpur. Passengers book a ride, pay with a Touch 'n Go card or an e-wallet QR, and follow the taxi on an OpenStreetMap map. Drivers accept trips and see seats and earnings. Includes an Automated Fare Collection assessment pack with rubric and test cases.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+/* Layout: one header with four tabs. Passenger and Driver are a form panel beside a live map. Fares and Assessment are reading and table pages. */
+:root{
+  --bg:#F2F4F6; --surface:#FFFFFF; --surface2:#F6F8FA; --fg:#13202B; --muted:#56636E; --line:#D5DBE1;
+  --accent:#0F766E; --on-accent:#FFFFFF; --info:#1D4ED8; --ok:#0F7A5A; --warn:#8F5400; --bad:#B3261E;
+  --grid:#D9DFE4; --mapbg:#E6EBEF; --tilefilter:none;
+  --font-body:'Inter',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  --font-head:'Space Grotesk','Inter',system-ui,sans-serif;
+  --font-mono:'IBM Plex Mono',ui-monospace,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#0D141B; --surface:#151F29; --surface2:#1A2631; --fg:#E6ECF1; --muted:#9AA8B5; --line:#2B3A48;
+    --accent:#FF5C70; --on-accent:#2A0309; --info:#74B4FF; --ok:#4FCBA2; --warn:#F2B455; --bad:#FF8F86;
+    --grid:#223140; --mapbg:#1A2733; --tilefilter:brightness(.82) contrast(1.05);
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0D141B; --surface:#151F29; --surface2:#1A2631; --fg:#E6ECF1; --muted:#9AA8B5; --line:#2B3A48;
+  --accent:#FF5C70; --on-accent:#2A0309; --info:#74B4FF; --ok:#4FCBA2; --warn:#F2B455; --bad:#FF8F86;
+  --grid:#223140; --mapbg:#1A2733; --tilefilter:brightness(.82) contrast(1.05);
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:15px/1.5 var(--font-body);margin:0;
+  padding-block:0 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.shell{max-width:1180px;margin:0 auto}
+h1,h2,h3{font-family:var(--font-head);margin:0;text-wrap:balance;line-height:1.2}
+h2{font-size:1.35rem} h3{font-size:1.05rem}
+p{margin:0}
+a{color:var(--info)}
+.muted{color:var(--muted)} .small{font-size:13px} .mono{font-family:var(--font-mono)}
+.num{font-variant-numeric:tabular-nums}
+
+/* header */
+.top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px 24px;padding-block:18px 14px}
+.brand{display:flex;align-items:center;gap:12px;min-width:0}
+.mark{flex:none;width:42px;height:42px;border-radius:11px;background:var(--accent);display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:9px}
+.mark i{display:block;border-radius:2px;background:var(--on-accent);opacity:.95}
+.brand h1{font-size:1.25rem}
+.brand p{font-size:13px;color:var(--muted)}
+.tabs{display:flex;flex-wrap:wrap;gap:4px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:4px}
+.tabs button{font:inherit;font-weight:500;font-size:14px;border:0;background:transparent;color:var(--muted);padding:8px 14px;border-radius:9px;cursor:pointer}
+.tabs button[aria-selected="true"]{background:var(--fg);color:var(--bg)}
+.tabs button:hover{color:var(--fg)} .tabs button[aria-selected="true"]:hover{color:var(--bg)}
+:focus-visible{outline:2px solid var(--info);outline-offset:2px}
+
+/* panels */
+.split{display:grid;grid-template-columns:minmax(310px,400px) minmax(0,1fr);gap:16px;align-items:start}
+.col{display:flex;flex-direction:column;gap:14px;min-width:0}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px;min-width:0}
+.card h3{margin-bottom:10px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.grow{flex:1 1 0;min-width:0}
+label.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted);flex:1 1 140px;min-width:0}
+select,input[type=number],input[type=text]{font:inherit;color:var(--fg);background:var(--surface2);border:1px solid var(--line);border-radius:9px;padding:9px 10px;width:100%;min-width:0}
+.btn{font:inherit;font-weight:600;font-size:14px;border-radius:10px;border:1px solid var(--line);background:var(--surface2);color:var(--fg);padding:10px 14px;cursor:pointer}
+.btn:hover:not(:disabled){border-color:var(--fg)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.btn.info{background:var(--info);border-color:var(--info);color:var(--bg)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.wide{width:100%}
+.fare{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:12px 0 2px}
+.fare strong{font-family:var(--font-head);font-size:1.7rem}
+.msg{padding:10px 12px;border-radius:10px;background:var(--surface2);border:1px solid var(--line);font-size:14px}
+.msg.bad{border-color:var(--bad);color:var(--bad)} .msg.ok{border-color:var(--ok);color:var(--ok)}
+
+/* stepper */
+.steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.steps li{font-size:11.5px;color:var(--muted);padding-top:8px;border-top:4px solid var(--line);line-height:1.25}
+.steps li.done{border-color:var(--ok);color:var(--fg)}
+.steps li.now{border-color:var(--accent);color:var(--fg);font-weight:600}
+
+/* payment */
+.paytabs{display:flex;gap:6px;margin-bottom:12px}
+.paytabs button{flex:1;font:inherit;font-weight:600;font-size:14px;padding:9px;border-radius:10px;border:1px solid var(--line);background:var(--surface2);color:var(--muted);cursor:pointer}
+.paytabs button[aria-selected="true"]{border-color:var(--info);color:var(--fg);box-shadow:inset 0 0 0 1px var(--info)}
+.tng{border-radius:12px;padding:14px;color:#fff;background:linear-gradient(135deg,#0B5CAD,#0A3F7E);display:flex;justify-content:space-between;align-items:flex-end;gap:10px;margin-bottom:10px}
+.tng b{font-family:var(--font-head);font-size:1.1rem;display:block}
+.tng span{font-size:12px;opacity:.85}
+.tng .bal{font-family:var(--font-head);font-size:1.5rem;text-align:right}
+.validator{border:2px dashed var(--line);border-radius:14px;padding:16px;text-align:center;margin-bottom:10px;transition:border-color .2s,background .2s}
+.validator .ic{width:46px;height:46px;margin:0 auto 6px;border-radius:50%;border:3px solid var(--line);display:grid;place-items:center;color:var(--muted)}
+.validator.v-read{border-color:var(--info)} .validator.v-read .ic{border-color:var(--info);color:var(--info);animation:pulse 1s infinite}
+.validator.v-ok{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 10%,transparent)} .validator.v-ok .ic{border-color:var(--ok);color:var(--ok)}
+.validator.v-err{border-color:var(--bad);background:color-mix(in srgb,var(--bad) 10%,transparent)} .validator.v-err .ic{border-color:var(--bad);color:var(--bad)}
+@keyframes pulse{50%{transform:scale(1.08)}}
+@media (prefers-reduced-motion:reduce){.validator.v-read .ic{animation:none}}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.chips button{font:inherit;font-size:13px;font-weight:500;padding:6px 11px;border-radius:999px;border:1px solid var(--line);background:var(--surface2);color:var(--fg);cursor:pointer}
+.chips button[aria-pressed="true"]{border-color:var(--info);box-shadow:inset 0 0 0 1px var(--info)}
+.qrwrap{display:flex;gap:12px;align-items:center;margin-bottom:10px}
+#qr{width:132px;height:132px;border-radius:8px;border:1px solid var(--line);background:#fff;flex:none}
+
+/* receipt stub */
+.stub{font-family:var(--font-mono);font-size:13px;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 16px;display:flex;flex-direction:column;gap:6px}
+.stub .hd{display:flex;justify-content:space-between;gap:8px;font-weight:500}
+.stub hr{border:0;border-top:1px dashed var(--line);margin:4px 0;width:100%}
+.stub .ln{display:flex;justify-content:space-between;gap:10px}
+.stub .ln span:last-child{text-align:right;min-width:0;overflow-wrap:anywhere}
+
+/* map */
+.mapbox{position:relative;min-width:0}
+.map{height:min(66vh,560px);min-height:360px;border-radius:14px;border:1px solid var(--line);overflow:hidden}
+.mapnote{font-size:12.5px;color:var(--muted);margin-top:8px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:10px;font-size:13px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.dot{width:11px;height:11px;border-radius:50%;display:inline-block}
+.dot.t{background:var(--accent)} .dot.p{background:var(--info)} .dot.s{background:var(--surface);border:3px solid var(--fg)}
+.pin-taxi{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--accent);color:var(--on-accent);border:3px solid var(--surface);box-shadow:0 2px 6px rgba(0,0,0,.35)}
+.pin-pax{display:block;width:18px;height:18px;border-radius:50%;background:var(--info);border:3px solid var(--surface);box-shadow:0 0 0 4px color-mix(in srgb,var(--info) 35%,transparent)}
+path.stop-dot{fill:var(--surface);stroke:var(--fg);stroke-width:3}
+path.route-trip{stroke:var(--accent);stroke-width:5;fill:none;stroke-linecap:round;stroke-linejoin:round}
+path.route-pickup{stroke:var(--info);stroke-width:4;fill:none;stroke-dasharray:8 8}
+
+/* leaflet essentials (inlined: external stylesheets are blocked in the preview) */
+.leaflet-container{overflow:hidden;position:relative;background-color:var(--mapbg);
+  background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:32px 32px;
+  outline:0;font:12px/1.4 var(--font-body);-webkit-tap-highlight-color:transparent}
+.leaflet-pane,.leaflet-tile,.leaflet-marker-icon,.leaflet-marker-shadow,.leaflet-tile-container,.leaflet-zoom-box,.leaflet-layer,.leaflet-pane>svg,.leaflet-pane>canvas{position:absolute;left:0;top:0}
+.leaflet-tile,.leaflet-marker-icon,.leaflet-marker-shadow{user-select:none;-webkit-user-drag:none}
+.leaflet-container img.leaflet-tile{max-width:none!important;max-height:none!important}
+.leaflet-container .leaflet-overlay-pane svg{max-width:none!important;max-height:none!important}
+.leaflet-tile{visibility:hidden} .leaflet-tile-loaded{visibility:inherit}
+.leaflet-tile-pane{filter:var(--tilefilter)}
+.leaflet-pane{z-index:400} .leaflet-tile-pane{z-index:200} .leaflet-overlay-pane{z-index:400} .leaflet-shadow-pane{z-index:500}
+.leaflet-marker-pane{z-index:600} .leaflet-tooltip-pane{z-index:650} .leaflet-popup-pane{z-index:700}
+.leaflet-map-pane svg{z-index:200}
+.leaflet-control{position:relative;z-index:800;pointer-events:auto;float:left;clear:both}
+.leaflet-top,.leaflet-bottom{position:absolute;z-index:1000;pointer-events:none}
+.leaflet-top{top:0} .leaflet-right{right:0} .leaflet-bottom{bottom:0} .leaflet-left{left:0}
+.leaflet-right .leaflet-control{float:right}
+.leaflet-top .leaflet-control{margin-top:10px} .leaflet-bottom .leaflet-control{margin-bottom:10px}
+.leaflet-left .leaflet-control{margin-left:10px} .leaflet-right .leaflet-control{margin-right:10px}
+.leaflet-zoom-animated{transform-origin:0 0}
+.leaflet-zoom-anim .leaflet-zoom-animated{transition:transform .25s cubic-bezier(0,0,.25,1)}
+.leaflet-zoom-anim .leaflet-tile,.leaflet-pan-anim .leaflet-tile{transition:none}
+.leaflet-zoom-anim .leaflet-zoom-hide{visibility:hidden}
+.leaflet-interactive{cursor:pointer} .leaflet-grab{cursor:grab} .leaflet-dragging .leaflet-grab{cursor:move}
+.leaflet-touch-drag{touch-action:none} .leaflet-touch-zoom{touch-action:pan-x pan-y} .leaflet-touch-drag.leaflet-touch-zoom{touch-action:none}
+.leaflet-fade-anim .leaflet-tile{will-change:opacity}
+.leaflet-bar{border:1px solid var(--line);border-radius:9px;overflow:hidden;background:var(--surface)}
+.leaflet-bar a{display:block;width:32px;height:32px;line-height:32px;text-align:center;text-decoration:none;color:var(--fg);font-size:18px;font-weight:600;cursor:pointer;background:var(--surface)}
+.leaflet-bar a+a{border-top:1px solid var(--line)}
+.leaflet-bar a.leaflet-disabled{color:var(--muted);cursor:default}
+.leaflet-control-attribution{background:color-mix(in srgb,var(--surface) 88%,transparent);color:var(--muted);padding:1px 6px;font-size:11px;border-radius:6px 0 0 0;margin:0!important}
+.leaflet-control-attribution a{color:var(--info)}
+.leaflet-tooltip{position:absolute;padding:2px 7px;background:var(--surface);color:var(--fg);border:1px solid var(--line);border-radius:6px;white-space:nowrap;user-select:none;pointer-events:none;font-weight:600;font-size:12px}
+
+/* driver */
+.seats{display:flex;gap:6px;margin:6px 0 4px}
+.seats i{width:26px;height:30px;border-radius:7px 7px 4px 4px;border:2px solid var(--line);background:var(--surface2)}
+.seats i.on{background:var(--accent);border-color:var(--accent)}
+.sw{display:flex;align-items:center;gap:10px;font-weight:500}
+.sw input{width:20px;height:20px;accent-color:var(--accent)}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.tile{background:var(--surface2);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.tile b{display:block;font-family:var(--font-head);font-size:1.2rem}
+.tile span{font-size:12.5px;color:var(--muted)}
+.tbl{overflow-x:auto;border:1px solid var(--line);border-radius:10px}
+table{border-collapse:collapse;width:100%;font-size:13.5px}
+th,td{text-align:left;padding:9px 11px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;background:var(--surface2);color:var(--muted);font-size:12.5px}
+tr:last-child td{border-bottom:0}
+td.r,th.r{text-align:right}
+.empty{padding:16px;color:var(--muted);font-size:14px}
+
+/* pages */
+.page{max-width:900px}
+.page>.card+.card,.page>.card+section{margin-top:14px}
+.page h2{margin-bottom:8px}
+.page h3{margin:18px 0 8px}
+.page ul,.page ol{margin:6px 0 0;padding-left:20px} .page li{margin:3px 0}
+.flow{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch;margin-top:10px}
+.flow div{flex:1 1 130px;min-width:0;background:var(--surface2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:13.5px}
+.flow b{display:block;font-family:var(--font-head);margin-bottom:2px}
+.pill{display:inline-block;font-size:12px;font-weight:600;padding:2px 9px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
+.tariff{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.stopgrid{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:end}
+@media (max-width:860px){
+  .split{grid-template-columns:minmax(0,1fr)}
+  .mapbox{order:-1}
+  .map{height:320px;min-height:280px}
+}
+@media (max-width:520px){
+  .tariff{grid-template-columns:minmax(0,1fr)}
+  .stopgrid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  .stopgrid .nm{grid-column:1/-1}
+  .steps li{font-size:10.5px}
+}
+</style>
+
+<div class="shell">
+  <header class="top">
+    <div class="brand">
+      <div class="mark" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      <div>
+        <h1>MIIT Hostel Link</h1>
+        <p>6-seat MPV taxi . MuhammadNabihanBinMohdLutfi (52213124444)</p>
+      </div>
+    </div>
+    <nav class="tabs" role="tablist" aria-label="Sections" id="tabs">
+      <button role="tab" data-tab="passenger" aria-selected="true">Passenger</button>
+      <button role="tab" data-tab="driver" aria-selected="false">Driver</button>
+      <button role="tab" data-tab="fares" aria-selected="false">Fares and stops</button>
+      <button role="tab" data-tab="assessment" aria-selected="false">Assessment pack</button>
+    </nav>
+  </header>
+
+  <!-- PASSENGER -->
+  <section id="tab-passenger" aria-label="Passenger">
+    <div class="split">
+      <div class="col">
+        <div class="card">
+          <h3>Book a taxi</h3>
+          <div class="row">
+            <label class="f">From<select id="pFrom"></select></label>
+            <label class="f">To<select id="pTo"></select></label>
+            <label class="f" style="flex-basis:90px">Seats<select id="pSeats"></select></label>
+          </div>
+          <div class="fare"><span class="muted small" id="pFareNote">Fare per seat</span><strong class="num" id="pFare">RM0.00</strong></div>
+          <div class="row" style="margin-top:10px">
+            <button class="btn primary grow" id="pBook">Request taxi</button>
+            <button class="btn" id="pCancel" hidden>Cancel</button>
+            <button class="btn grow" id="pNew" hidden>Book another trip</button>
+          </div>
+        </div>
+
+        <div class="card" id="statusCard">
+          <ol class="steps" id="steps" aria-label="Trip progress">
+            <li data-s="0">Requested</li><li data-s="1">Taxi on the way</li><li data-s="2">Tap to pay</li><li data-s="3">On trip</li><li data-s="4">Arrived</li>
+          </ol>
+          <p class="msg" id="pMsg" role="status" aria-live="polite" style="margin-top:12px">Choose a pickup and drop-off stop.</p>
+        </div>
+
+        <div class="card" id="payBox" hidden>
+          <h3>Pay <span class="num" id="payDue">RM0.00</span> to board</h3>
+          <div class="paytabs" role="tablist" aria-label="Payment method">
+            <button role="tab" id="tabCard" aria-selected="true">Touch 'n Go card</button>
+            <button role="tab" id="tabWallet" aria-selected="false">E-wallet</button>
+          </div>
+          <div id="payCard">
+            <div class="tng"><div><b>Touch 'n Go</b><span>Demo card</span></div><div class="bal num" id="cardBal">RM20.00</div></div>
+            <div class="validator" id="validator">
+              <div class="ic" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12a7 7 0 0 1 7-7M5 12a7 7 0 0 0 7 7M9 12a3 3 0 0 1 3-3M9 12a3 3 0 0 0 3 3"/><circle cx="12" cy="12" r="1" fill="currentColor"/></svg></div>
+              <div id="vText" role="status" aria-live="polite">Hold your card on the reader.</div>
+            </div>
+            <button class="btn info wide" id="btnTap">Tap card</button>
+            <div class="row" style="margin-top:10px"><span class="muted small">Reload (demo):</span>
+              <button class="btn reload" data-amt="10">+RM10</button><button class="btn reload" data-amt="20">+RM20</button><button class="btn reload" data-amt="50">+RM50</button>
+            </div>
+          </div>
+          <div id="payWallet" hidden>
+            <div class="chips" id="walletChips" role="group" aria-label="E-wallet"></div>
+            <div class="qrwrap">
+              <canvas id="qr" width="264" height="264" aria-label="Demo payment QR code"></canvas>
+              <p class="small muted">Scan with your e-wallet, then approve the payment. This is a demo QR. A live service shows a DuitNow QR from a registered merchant account.</p>
+            </div>
+            <div class="validator" id="wvalidator" style="padding:12px"><div id="wText" role="status" aria-live="polite">Waiting for payment.</div></div>
+            <button class="btn info wide" id="btnWallet">Approve in wallet</button>
+          </div>
+        </div>
+
+        <div class="stub" id="stub" hidden>
+          <div class="hd"><span>MIIT HOSTEL LINK</span><span id="stId">#</span></div>
+          <hr>
+          <div class="ln"><span>Route</span><span id="stRoute"></span></div>
+          <div class="ln"><span>Seats</span><span id="stSeats"></span></div>
+          <div class="ln"><span>Paid by</span><span id="stMethod"></span></div>
+          <div class="ln"><span>Time</span><span id="stTime"></span></div>
+          <hr>
+          <div class="ln"><b>Total</b><b class="num" id="stTotal"></b></div>
+        </div>
+      </div>
+
+      <div class="mapbox">
+        <div class="map" id="pMap" role="region" aria-label="Live map for the passenger"></div>
+        <div class="legend"><span><i class="dot t"></i>Taxi</span><span><i class="dot p"></i>You</span><span><i class="dot s"></i>Stop</span></div>
+        <div class="row" style="margin-top:10px">
+          <button class="btn" id="btnLoc">Use my phone GPS</button>
+          <span class="small muted grow" id="locMsg">Your marker follows the pickup stop until you turn on GPS.</span>
+        </div>
+        <p class="mapnote" id="mapNote">Map data from OpenStreetMap contributors.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- DRIVER -->
+  <section id="tab-driver" aria-label="Driver" hidden>
+    <div class="split">
+      <div class="col">
+        <div class="card">
+          <h3>Driver console</h3>
+          <label class="sw"><input type="checkbox" id="dOnline"> Online for trips</label>
+          <div class="row" style="margin-top:12px">
+            <label class="f">Position source
+              <select id="dSrc"><option value="sim">Simulated drive</option><option value="device">Device GPS</option></select>
+            </label>
+            <label class="f" style="flex-basis:110px">Sim speed
+              <select id="dSpeed"><option value="1">1x</option><option value="4">4x</option><option value="8" selected>8x</option><option value="20">20x</option></select>
+            </label>
+          </div>
+          <p class="small muted" id="dGpsMsg" style="margin-top:8px">Simulated drive moves the taxi along the route at about 30 km/h, scaled by the speed.</p>
+        </div>
+
+        <div class="card" id="reqCard" hidden>
+          <h3>Trip request</h3>
+          <p id="rqRoute" style="font-weight:600"></p>
+          <p class="muted small" id="rqMeta" style="margin:4px 0 12px"></p>
+          <div class="row"><button class="btn primary grow" id="btnAccept">Accept</button><button class="btn" id="btnDecline">Decline</button></div>
+          <p class="small muted" id="rqHint" style="margin-top:8px"></p>
+        </div>
+
+        <div class="card">
+          <h3>Current trip</h3>
+          <p class="msg" id="dStatus" role="status" aria-live="polite">No active trip.</p>
+          <div class="seats" id="seatRow" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          <p class="small muted" id="seatTxt">0 of 6 seats booked</p>
+          <div class="row" style="margin-top:10px">
+            <button class="btn" id="btnArrived" hidden>Arrived at pickup</button>
+            <button class="btn" id="btnStart" hidden>Start trip</button>
+            <button class="btn" id="btnComplete" hidden>Complete trip</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Test controls</h3>
+          <label class="sw"><input type="checkbox" id="failNext"> Make the next payment fail</label>
+          <div class="row" style="margin-top:12px"><button class="btn" id="btnReset">Reset demo</button></div>
+        </div>
+      </div>
+
+      <div class="col">
+        <div class="mapbox">
+          <div class="map" id="dMap" role="region" aria-label="Live map for the driver"></div>
+          <div class="legend"><span><i class="dot t"></i>Your taxi</span><span><i class="dot p"></i>Passenger</span><span><i class="dot s"></i>Stop</span></div>
+        </div>
+        <div class="card">
+          <h3>Takings and settlement</h3>
+          <div class="tiles">
+            <div class="tile"><b class="num" id="sumTotal">RM0.00</b><span>Total fares</span></div>
+            <div class="tile"><b class="num" id="sumTrips">0</b><span>Paid trips</span></div>
+            <div class="tile"><b class="num" id="sumCard">RM0.00</b><span>Touch 'n Go card</span></div>
+            <div class="tile"><b class="num" id="sumWallet">RM0.00</b><span>E-wallet</span></div>
+          </div>
+          <div class="tbl" style="margin-top:12px">
+            <table><thead><tr><th>Time</th><th>Trip</th><th>Seats</th><th>Method</th><th class="r">RM</th></tr></thead><tbody id="ledgerBody"></tbody></table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FARES -->
+  <section id="tab-fares" aria-label="Fares and stops" class="page" hidden>
+    <div class="card">
+      <h2>Fare policy</h2>
+      <p class="muted small" style="margin-bottom:12px">Example tariff for the prototype. Real taxi fares follow regulator-approved tariffs. Fare per seat = base + rate x distance, never below the minimum, rounded to 5 sen.</p>
+      <div class="tariff">
+        <label class="f">Base fare (RM)<input type="number" id="tBase" min="0" step="0.1" value="1.50"></label>
+        <label class="f">Rate per km (RM)<input type="number" id="tKm" min="0" step="0.1" value="0.80"></label>
+        <label class="f">Minimum per seat (RM)<input type="number" id="tMin" min="0" step="0.1" value="2.00"></label>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Fare matrix (per seat)</h3>
+      <div class="tbl"><table id="matrix"></table></div>
+      <p class="small muted" style="margin-top:8px" id="matrixNote">Distances use road routing when it is reachable, otherwise straight-line distance x 1.3.</p>
+    </div>
+    <div class="card">
+      <h3>Stops</h3>
+      <p class="small muted" style="margin-bottom:10px">The campus point is the OpenStreetMap entry for UniKL MIIT at 1016 Jalan Sultan Ismail. The three hostel stops are sample positions near the campus. Replace them with the real hostel coordinates before you demonstrate.</p>
+      <div id="stopEd" style="display:flex;flex-direction:column;gap:10px"></div>
+    </div>
+  </section>
+
+  <!-- ASSESSMENT -->
+  <section id="tab-assessment" aria-label="Assessment pack" class="page" hidden>
+    <div class="card">
+      <span class="pill">Automated Fare Collection Technology</span>
+      <h2 style="margin-top:10px">Assessment pack: MPV taxi fare collection for the MIIT hostel route</h2>
+      <p style="margin-top:8px">A small transport operator runs 6-seat MPV taxis between UniKL MIIT and nearby student hostels. Passengers book a trip, pay on boarding with a Touch 'n Go card or an e-wallet, and both passenger and driver follow each other on an OpenStreetMap map. This pack describes what the prototype must do, how it maps to Automated Fare Collection (AFC) ideas, and how it is tested and marked.</p>
+      <div class="tbl" style="margin-top:12px"><table>
+        <tbody>
+          <tr><th>Type</th><td>Practical project: working prototype, short report and demonstration</td></tr>
+          <tr><th>Suggested weight</th><td>To be set by the lecturer</td></tr>
+          <tr><th>Seats</th><td>Assumed 6 passenger seats per MPV. Change <span class="mono">MAX_SEATS</span> if the vehicle carries 6 including the driver.</td></tr>
+        </tbody></table></div>
+    </div>
+
+    <div class="card">
+      <h3>Learning outcomes</h3>
+      <ol>
+        <li>Identify the parts of an AFC system (media, validator, fare engine, payment rail, back office) in a small transport service.</li>
+        <li>Define a fare policy and compute fares for every stop pair.</li>
+        <li>Implement contactless card and e-wallet payment flows with balance checks, errors and receipts.</li>
+        <li>Use vehicle and passenger location data, and explain its accuracy and privacy limits.</li>
+        <li>Test the system and reconcile transactions against a ledger.</li>
+      </ol>
+      <h3>AFC chain used in this prototype</h3>
+      <div class="flow">
+        <div><b>Media</b>Touch 'n Go card or e-wallet QR</div>
+        <div><b>Validator</b>Driver tablet, tap-in at boarding</div>
+        <div><b>Fare engine</b>Stop pair, seats, tariff</div>
+        <div><b>Payment rail</b>Card balance or wallet approval</div>
+        <div><b>Ledger</b>One record per paid trip</div>
+        <div><b>Settlement</b>Totals by payment method</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>Requirements and where to see them</h3>
+      <div class="tbl"><table>
+        <thead><tr><th>ID</th><th>Requirement</th><th>AFC concept</th><th>Where</th></tr></thead>
+        <tbody>
+          <tr><td>R1</td><td>Book a 6-seat MPV between MIIT and a hostel</td><td>Service and fare zones</td><td>Passenger</td></tr>
+          <tr><td>R2</td><td>Fare comes from the stop pair and number of seats</td><td>Distance-based fare policy</td><td>Fares and stops</td></tr>
+          <tr><td>R3</td><td>Pay with a Touch 'n Go card</td><td>Contactless media, tap-in, balance check</td><td>Passenger, Tap card</td></tr>
+          <tr><td>R4</td><td>Pay with an e-wallet</td><td>Account-based payment by QR</td><td>Passenger, E-wallet</td></tr>
+          <tr><td>R5</td><td>Track passenger and driver on OpenStreetMap</td><td>Vehicle location and ETA</td><td>Both maps</td></tr>
+          <tr><td>R6</td><td>Driver sees boarding validated, seats and takings</td><td>Back office and settlement</td><td>Driver</td></tr>
+          <tr><td>R7</td><td>Receipt and ledger for every paid trip</td><td>Transaction record, audit trail</td><td>Receipt, Driver ledger</td></tr>
+          <tr><td>R8</td><td>Clear errors for low balance and failed payment</td><td>Exception handling</td><td>Test controls</td></tr>
+        </tbody></table></div>
+    </div>
+
+    <div class="card">
+      <h3>Test cases</h3>
+      <p class="small muted" style="margin-bottom:10px">Run each case in the prototype and record the result.</p>
+      <div class="tbl"><table>
+        <thead><tr><th>ID</th><th>Steps</th><th>Expected</th><th>Result</th></tr></thead>
+        <tbody>
+          <tr><td>T1</td><td>Book MIIT to Hostel A, 2 seats</td><td>Fare shown equals 2 x the matrix value</td><td><select class="tc" aria-label="T1 result"><option>Not run</option><option>Pass</option><option>Fail</option></select></td></tr>
+          <tr><td>T2</td><td>Choose the same stop for From and To</td><td>Request is blocked with a clear message</td><td><select class="tc" aria-label="T2 result"><option>Not run</option><option>Pass</option><option>Fail</option></select></td></tr>
+          <tr><td>T3</td><td>Pay by card with enough balance</td><td>Balance drops by the fare, trip starts, ledger row added</td><td><select class="tc" aria-label="T3 result"><option>Not run</option><option>Pass</option><option>Fail</option></select></td></tr>
+          <tr><td>T4</td><td>Pay by card when balance is below the fare</td><td>Error shown, no deduction, trip waits</td><td><select class="tc" aria-label="T4 result"><option>Not run</option><option>Pass</option><option>Fail</option></select></td></tr>
+          <tr><td>T5</td><td>Pay by e-wallet, then repeat with Make the next payment fail</td><td>First succeeds, second shows a decline and nothing is recorded</td><td><select class="tc" aria-label="T5 result"><option>Not run</option><option>Pass</option><option>Fail</option></select></td></tr>
+          <tr><td>T6</td><td>Press Tap card twice quickly</td><td>Only one charge is made</td><td><select class="tc" aria-label="T6 result"><option>Not run</option><option>Pass</option><option>Fail</option></select></td></tr>
+          <tr><td>T7</td><td>Watch both maps during a trip</td><td>Taxi marker moves on both maps and the ETA falls</td><td><select class="tc" aria-label="T7 result"><option>Not run</option><option>Pass</option><option>Fail</option></select></td></tr>
+          <tr><td>T8</td><td>Add up the Driver ledger</td><td>Card total + wallet total equals total fares</td><td><select class="tc" aria-label="T8 result"><option>Not run</option><option>Pass</option><option>Fail</option></select></td></tr>
+        </tbody></table></div>
+      <p class="small" style="margin-top:10px" id="tcSummary">0 of 8 passed</p>
+    </div>
+
+    <div class="card">
+      <h3>Marking rubric</h3>
+      <div class="tbl"><table>
+        <thead><tr><th>Criterion</th><th>What earns full marks</th><th class="r">Marks</th></tr></thead>
+        <tbody>
+          <tr><td>AFC design</td><td>Clear chain from media to settlement, with the fare policy justified</td><td class="r">25</td></tr>
+          <tr><td>Payment flows</td><td>Card and e-wallet work end to end, including errors and double-tap protection</td><td class="r">25</td></tr>
+          <tr><td>GPS tracking</td><td>Passenger and driver positions on OpenStreetMap, with ETA and arrival detection</td><td class="r">20</td></tr>
+          <tr><td>Ledger and reconciliation</td><td>Every paid trip recorded, totals reconcile by method</td><td class="r">15</td></tr>
+          <tr><td>Security and privacy</td><td>Discusses card fraud, replay, location consent and data retention</td><td class="r">10</td></tr>
+          <tr><td>Report and demo</td><td>Clear, accurate, test evidence included</td><td class="r">5</td></tr>
+          <tr><td><b>Total</b></td><td></td><td class="r"><b>100</b></td></tr>
+        </tbody></table></div>
+    </div>
+
+    <div class="card">
+      <h3>Report outline</h3>
+      <ol>
+        <li>Service description and stops</li>
+        <li>AFC architecture and the fare policy, with the fare matrix</li>
+        <li>Payment flows for card and e-wallet, as sequence diagrams</li>
+        <li>GPS and map design, including accuracy and consent</li>
+        <li>Test results from the table above, with screenshots</li>
+        <li>Security, privacy and what a real deployment would need</li>
+      </ol>
+      <h3>Limits of this prototype</h3>
+      <ul>
+        <li>Browsers cannot read a Touch 'n Go card, so the tap is simulated. A real build needs a certified reader or an approved integration with the card operator.</li>
+        <li>E-wallet approval is simulated. Live payments go through a payment gateway or a DuitNow QR merchant account.</li>
+        <li>Location is personal data. In Malaysia the Personal Data Protection Act 2010 applies, so ask for consent and keep location history only as long as needed.</li>
+        <li>The public OpenStreetMap tile servers have a usage policy that does not allow heavy production traffic. Use a hosted tile provider for a real service, and keep the attribution.</li>
+        <li>Fares in the demo are examples only. Hostel stops are sample coordinates until you replace them.</li>
+      </ul>
+    </div>
+  </section>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script>
+(function(){
+'use strict';
+var MAX_SEATS=6, SPEED_MS=8.33; // 30 km/h
+var $=function(s,r){return (r||document).querySelector(s)};
+var $$=function(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s))};
+var rm=function(n){return 'RM'+n.toFixed(2)};
+var sleep=function(ms){return new Promise(function(r){setTimeout(r,ms)})};
+
+var S={
+  stops:[
+    {id:'miit',name:'UniKL MIIT, Jalan Sultan Ismail',short:'MIIT',lat:3.1593343,lon:101.7013095},
+    {id:'ha',name:'Residensi RAH, Kampung Baru',short:'Residensi RAH',lat:3.16097,lon:101.70482},
+    {id:'hb',name:'Hostel UniKL, Jalan Tandok',short:'Jalan Tandok',lat:3.12451,lon:101.67333},
+    {id:'hc',name:'Kolej Kediaman Siswa UniKL, Jalan Pantai Endah',short:'Pantai Endah',lat:3.11979,lon:101.66522}
+  ],
+  tariff:{base:1.5,perKm:0.8,min:2.0},
+  online:false, src:'sim', speed:8,
+  taxi:{lat:3.1600,lon:101.7025}, pax:null, paxDevice:false,
+  trip:null, routes:{pickup:null,trip:null}, remainingM:0, moving:false,
+  ledger:[], card:{balance:20}, payTab:'card', wallet:'TnG eWallet', failNext:false, payBusy:false
+};
+var STOP_BY=function(id){return S.stops.filter(function(s){return s.id===id})[0]};
+
+/* ---------- geometry, routing, fares ---------- */
+function hav(a,b){
+  var t=function(x){return x*Math.PI/180}, dLat=t(b.lat-a.lat), dLon=t(b.lon-a.lon);
+  var h=Math.pow(Math.sin(dLat/2),2)+Math.cos(t(a.lat))*Math.cos(t(b.lat))*Math.pow(Math.sin(dLon/2),2);
+  return 2*6371*Math.asin(Math.sqrt(h));
+}
+function lineLen(pts){var m=0;for(var i=1;i<pts.length;i++)m+=hav(pts[i-1],pts[i]);return m}
+var pathCache={};
+var key=function(a,b){return a.lat.toFixed(5)+','+a.lon.toFixed(5)+'>'+b.lat.toFixed(5)+','+b.lon.toFixed(5)};
+function fetchOSRM(a,b){
+  var ctrl=new AbortController(), t=setTimeout(function(){ctrl.abort()},3000);
+  var url='https://router.project-osrm.org/route/v1/driving/'+a.lon+','+a.lat+';'+b.lon+','+b.lat+'?overview=full&geometries=geojson';
+  return fetch(url,{signal:ctrl.signal}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){
+    var rt=j.routes&&j.routes[0]; if(!rt)throw 0;
+    return {pts:rt.geometry.coordinates.map(function(c){return {lat:c[1],lon:c[0]}}),km:rt.distance/1000,routed:true};
+  }).catch(function(){return null}).then(function(v){clearTimeout(t);return v});
+}
+function getPath(a,b){
+  var k=key(a,b);
+  if(!pathCache[k]){
+    pathCache[k]=fetchOSRM(a,b).then(function(r){
+      if(r)return r;
+      return {pts:[{lat:a.lat,lon:a.lon},{lat:b.lat,lon:b.lon}],km:hav(a,b)*1.3,routed:false};
+    });
+  }
+  return pathCache[k];
+}
+var doneKm={};
+function estKm(a,b){var k=key(a,b);return doneKm[k]!==undefined?doneKm[k]:hav(a,b)*1.3}
+function perSeat(km){var raw=Math.max(S.tariff.min,S.tariff.base+S.tariff.perKm*km);return Math.round(raw*20)/20}
+function prefetch(a,b){return getPath(a,b).then(function(r){doneKm[key(a,b)]=r.km;return r})}
+function prefetchAll(){
+  var jobs=[];
+  S.stops.forEach(function(a){S.stops.forEach(function(b){if(a!==b)jobs.push(prefetch(a,b))})});
+  Promise.all(jobs).then(function(){renderMatrix();quote()});
+}
+
+/* ---------- sound ---------- */
+var actx=null;
+function beep(ok){
+  try{
+    actx=actx||new (window.AudioContext||window.webkitAudioContext)();
+    var o=actx.createOscillator(), g=actx.createGain();
+    o.frequency.value=ok?880:220; o.type='sine'; g.gain.value=.08;
+    o.connect(g);g.connect(actx.destination);o.start();o.stop(actx.currentTime+(ok?.15:.35));
+  }catch(e){}
+}
+
+/* ---------- maps ---------- */
+var views={};
+var TAXI_SVG='<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M5 11l1.6-4.2A2 2 0 0 1 8.5 5.5h7a2 2 0 0 1 1.9 1.3L19 11h.5A1.5 1.5 0 0 1 21 12.5V17h-2v1.5a1 1 0 0 1-1 1h-1a1 1 0 0 1-1-1V17H8v1.5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V17H3v-4.5A1.5 1.5 0 0 1 4.5 11zm3.1-3-1 3h9.8l-1-3z"/></svg>';
+function ensureView(name,elId){
+  var el=$(elId);
+  if(views[name]){setTimeout(function(){views[name].map.invalidateSize()},30);return}
+  if(typeof L==='undefined'){el.innerHTML='<p class="empty">The map library did not load. Check your connection and reload.</p>';return}
+  var map=L.map(el,{zoomControl:true}).setView([3.158,101.703],15);
+  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors'}).addTo(map);
+  var v={map:map,stops:L.layerGroup().addTo(map),route:L.layerGroup().addTo(map)};
+  v.taxi=L.marker([S.taxi.lat,S.taxi.lon],{icon:L.divIcon({className:'',html:'<span class="pin-taxi">'+TAXI_SVG+'</span>',iconSize:[34,34],iconAnchor:[17,17]}),zIndexOffset:500,interactive:false,keyboard:false}).addTo(map);
+  v.pax=L.marker([S.pax.lat,S.pax.lon],{icon:L.divIcon({className:'',html:'<span class="pin-pax"></span>',iconSize:[18,18],iconAnchor:[9,9]}),zIndexOffset:400,interactive:false,keyboard:false}).addTo(map);
+  views[name]=v;
+  drawStops(v);drawRoutes();
+  map.fitBounds(L.latLngBounds(S.stops.map(function(s){return [s.lat,s.lon]})),{padding:[44,44]});
+  setTimeout(function(){map.invalidateSize()},50);
+}
+function drawStops(v){
+  v.stops.clearLayers();
+  S.stops.forEach(function(s){
+    L.circleMarker([s.lat,s.lon],{radius:8,className:'stop-dot',interactive:false}).bindTooltip(s.short,{permanent:true,direction:'top',offset:[0,-8]}).addTo(v.stops);
+  });
+}
+function drawRoutes(){
+  Object.keys(views).forEach(function(n){
+    var v=views[n];v.route.clearLayers();
+    if(S.routes.pickup)L.polyline(S.routes.pickup.map(function(p){return [p.lat,p.lon]}),{className:'route-pickup',interactive:false}).addTo(v.route);
+    if(S.routes.trip)L.polyline(S.routes.trip.map(function(p){return [p.lat,p.lon]}),{className:'route-trip',interactive:false}).addTo(v.route);
+  });
+}
+function updateMarkers(){
+  Object.keys(views).forEach(function(n){
+    var v=views[n];
+    v.taxi.setLatLng([S.taxi.lat,S.taxi.lon]);
+    v.pax.setLatLng([S.pax.lat,S.pax.lon]);
+  });
+}
+
+/* ---------- movement ---------- */
+var mover=null;
+function stopMove(){if(mover){clearInterval(mover.timer);mover=null}S.moving=false}
+function setTaxi(p){
+  S.taxi={lat:p.lat,lon:p.lon};
+  if(S.trip&&(S.trip.stage==='ontrip'))S.pax={lat:p.lat,lon:p.lon};
+  updateMarkers();
+}
+function moveAlong(pts,onDone){
+  stopMove();
+  var cum=[0];for(var i=1;i<pts.length;i++)cum.push(cum[i-1]+hav(pts[i-1],pts[i])*1000);
+  var total=cum[cum.length-1];
+  if(total<1){setTaxi(pts[pts.length-1]);S.remainingM=0;onDone&&onDone();return}
+  var d=0,last=performance.now();S.moving=true;S.remainingM=total;
+  mover={timer:setInterval(function(){
+    var now=performance.now(),dt=(now-last)/1000;last=now;
+    d+=SPEED_MS*S.speed*dt;
+    if(d>=total){stopMove();S.remainingM=0;setTaxi(pts[pts.length-1]);render();onDone&&onDone();return}
+    var k=1;while(cum[k]<d)k++;
+    var f=(d-cum[k-1])/((cum[k]-cum[k-1])||1);
+    setTaxi({lat:pts[k-1].lat+(pts[k].lat-pts[k-1].lat)*f,lon:pts[k-1].lon+(pts[k].lon-pts[k-1].lon)*f});
+    S.remainingM=total-d;render();
+  },100)};
+}
+
+/* ---------- trip flow ---------- */
+function rid(){return 'T'+Math.floor(Date.now()/1000).toString(36).toUpperCase().slice(-5)+Math.floor(Math.random()*90+10)}
+function sel(){return {from:STOP_BY($('#pFrom').value),to:STOP_BY($('#pTo').value),seats:parseInt($('#pSeats').value,10)||1}}
+function quote(){
+  var q=sel();
+  if(!q.from||!q.to||q.from===q.to){$('#pFare').textContent='RM0.00';$('#pFareNote').textContent='Pick two different stops';return null}
+  var km=estKm(q.from,q.to),ps=perSeat(km),total=ps*q.seats;
+  $('#pFare').textContent=rm(total);
+  $('#pFareNote').textContent=rm(ps)+' per seat, '+km.toFixed(1)+' km, '+q.seats+(q.seats>1?' seats':' seat');
+  return {km:km,perSeat:ps,total:total};
+}
+function activeTrip(){return S.trip&&S.trip.stage!=='done'&&S.trip.stage!=='declined'}
+function requestRide(){
+  if(activeTrip())return;
+  var q=sel();
+  if(q.from===q.to){setPMsg('Choose two different stops.','bad');return}
+  $('#pBook').disabled=true;
+  getPath(q.from,q.to).then(function(r){
+    doneKm[key(q.from,q.to)]=r.km;
+    var ps=perSeat(r.km);
+    S.trip={id:rid(),from:q.from,to:q.to,seats:q.seats,perSeat:ps,fare:Math.round(ps*q.seats*100)/100,km:r.km,stage:'requested',paid:null};
+    if(!S.paxDevice)S.pax={lat:q.from.lat,lon:q.from.lon};
+    updateMarkers();render();
+  });
+}
+function cancelTrip(){
+  if(!S.trip||(S.trip.stage!=='requested'&&S.trip.stage!=='arriving'&&S.trip.stage!=='pay'))return;
+  stopMove();S.routes={pickup:null,trip:null};drawRoutes();S.trip=null;S.payBusy=false;render();
+}
+function newTrip(){
+  stopMove();S.routes={pickup:null,trip:null};drawRoutes();S.trip=null;
+  if(!S.paxDevice){var f=STOP_BY($('#pFrom').value);S.pax={lat:f.lat,lon:f.lon}}
+  updateMarkers();render();
+}
+function acceptTrip(){
+  var t=S.trip;if(!t||t.stage!=='requested'||!S.online)return;
+  t.stage='arriving';render();
+  getPath(S.taxi,t.from).then(function(r){
+    if(S.trip!==t||t.stage!=='arriving')return;
+    S.routes.pickup=r.pts;drawRoutes();
+    S.remainingM=r.km*1000;
+    if(S.src==='sim')moveAlong(r.pts,arrivedPickup);
+    render();
+  });
+}
+function declineTrip(){var t=S.trip;if(!t||t.stage!=='requested')return;t.stage='declined';render()}
+function arrivedPickup(){
+  var t=S.trip;if(!t||t.stage!=='arriving')return;
+  stopMove();t.stage='pay';S.routes.pickup=null;drawRoutes();prepPay();render();
+}
+function startTrip(){
+  var t=S.trip;if(!t||t.stage!=='paid')return;
+  t.stage='ontrip';render();
+  getPath(t.from,t.to).then(function(r){
+    if(S.trip!==t||t.stage!=='ontrip')return;
+    S.routes.trip=r.pts;drawRoutes();S.remainingM=r.km*1000;
+    if(S.src==='sim')moveAlong(r.pts,completeTrip);
+    render();
+  });
+}
+function completeTrip(){
+  var t=S.trip;if(!t||t.stage!=='ontrip')return;
+  stopMove();t.stage='done';S.remainingM=0;S.routes={pickup:null,trip:null};drawRoutes();render();
+}
+function checkArrival(){
+  var t=S.trip;if(!t||S.src!=='device')return;
+  if(t.stage==='arriving'&&hav(S.taxi,t.from)<0.06)arrivedPickup();
+  if(t.stage==='ontrip'&&hav(S.taxi,t.to)<0.06)completeTrip();
+}
+
+/* ---------- payment ---------- */
+function vState(el,cls,text,tid){
+  el.className='validator'+(cls?' v-'+cls:'');
+  if(el.id==='wvalidator')el.style.padding='12px';
+  $(tid).textContent=text;
+}
+function prepPay(){
+  var t=S.trip;if(!t)return;
+  S.payBusy=false;
+  $('#payDue').textContent=rm(t.fare);
+  vState($('#validator'),'','Hold your card on the reader.','#vText');
+  vState($('#wvalidator'),'','Waiting for payment.','#wText');
+  drawQR($('#qr'),'DEMO-PAY|'+t.id+'|'+t.fare.toFixed(2)+'|'+S.wallet);
+}
+function completePayment(method,detail){
+  var t=S.trip;if(!t||t.stage!=='pay')return;
+  t.paid={method:method,detail:detail,at:new Date()};
+  t.stage='paid';
+  S.ledger.unshift({id:t.id,time:t.paid.at.toISOString(),from:t.from.short,to:t.to.short,seats:t.seats,amount:t.fare,method:method});
+  saveLedger();renderLedger();render();
+  if(S.src==='sim')setTimeout(startTrip,1500);
+}
+function tapCard(){
+  var t=S.trip;if(!t||t.stage!=='pay'||S.payBusy)return;
+  S.payBusy=true;render();
+  vState($('#validator'),'read','Reading card...','#vText');
+  sleep(800).then(function(){
+    if(S.trip!==t||t.stage!=='pay'){S.payBusy=false;return}
+    if(S.failNext){S.failNext=false;$('#failNext').checked=false;beep(false);vState($('#validator'),'err','Card read error. Tap again.','#vText');S.payBusy=false;render();return}
+    if(S.card.balance+0.001<t.fare){beep(false);vState($('#validator'),'err','Balance '+rm(S.card.balance)+' is below the fare. Reload the card.','#vText');S.payBusy=false;render();return}
+    S.card.balance=Math.round((S.card.balance-t.fare)*100)/100;
+    beep(true);vState($('#validator'),'ok','Tap OK. '+rm(t.fare)+' deducted. Balance '+rm(S.card.balance)+'.','#vText');
+    S.payBusy=false;completePayment("Touch 'n Go card",'');
+  });
+}
+function approveWallet(){
+  var t=S.trip;if(!t||t.stage!=='pay'||S.payBusy)return;
+  S.payBusy=true;render();
+  vState($('#wvalidator'),'read','Waiting for '+S.wallet+' approval...','#wText');
+  sleep(1300).then(function(){
+    if(S.trip!==t||t.stage!=='pay'){S.payBusy=false;return}
+    if(S.failNext){S.failNext=false;$('#failNext').checked=false;beep(false);vState($('#wvalidator'),'err',S.wallet+' declined the payment. Try again or use the card.','#wText');S.payBusy=false;render();return}
+    beep(true);vState($('#wvalidator'),'ok','Approved by '+S.wallet+'. '+rm(t.fare)+' paid.','#wText');
+    S.payBusy=false;completePayment('E-wallet ('+S.wallet+')','');
+  });
+}
+function drawQR(canvas,text){
+  var ctx=canvas.getContext('2d'),size=canvas.width,n=0,dark=null;
+  try{
+    if(typeof qrcode==='function'){var q=qrcode(0,'M');q.addData(text);q.make();n=q.getModuleCount();dark=function(r,c){return q.isDark(r,c)}}
+  }catch(e){dark=null}
+  if(!dark){
+    n=25;var seed=0;for(var i=0;i<text.length;i++)seed=(seed*31+text.charCodeAt(i))>>>0;
+    var fin=function(r,c,r0,c0){var a=r-r0,b=c-c0;if(a<0||b<0||a>6||b>6)return null;return a===0||a===6||b===0||b===6||(a>=2&&a<=4&&b>=2&&b<=4)};
+    dark=function(r,c){
+      var f=fin(r,c,0,0);if(f===null)f=fin(r,c,0,n-7);if(f===null)f=fin(r,c,n-7,0);
+      if(f!==null)return f;
+      return (((r*73856093)^(c*19349663)^seed)>>>0)%3===0;
+    };
+  }
+  var m=Math.floor(size/(n+2)),off=Math.floor((size-m*n)/2);
+  ctx.fillStyle='#fff';ctx.fillRect(0,0,size,size);ctx.fillStyle='#000';
+  for(var r=0;r<n;r++)for(var c=0;c<n;c++)if(dark(r,c))ctx.fillRect(off+c*m,off+r*m,m,m);
+}
+
+/* ---------- GPS ---------- */
+var watchP=null,watchD=null;
+function watchGPS(onPos,onErr){
+  if(!('geolocation' in navigator)){onErr('This browser has no location support.');return null}
+  try{
+    return navigator.geolocation.watchPosition(function(p){onPos({lat:p.coords.latitude,lon:p.coords.longitude,acc:p.coords.accuracy})},
+      function(e){onErr(e&&e.message?e.message:'Location was blocked.')},{enableHighAccuracy:true,maximumAge:2000,timeout:15000});
+  }catch(e){onErr('Location is not available in this view.');return null}
+}
+function togglePaxGPS(){
+  if(S.paxDevice){
+    if(watchP!==null)navigator.geolocation.clearWatch(watchP);
+    watchP=null;S.paxDevice=false;$('#btnLoc').textContent='Use my phone GPS';
+    $('#locMsg').textContent='Your marker follows the pickup stop until you turn on GPS.';
+    if(!activeTrip()){var f=STOP_BY($('#pFrom').value);S.pax={lat:f.lat,lon:f.lon};updateMarkers()}
+    return;
+  }
+  $('#locMsg').textContent='Asking for your location...';
+  watchP=watchGPS(function(p){
+    S.paxDevice=true;S.pax={lat:p.lat,lon:p.lon};updateMarkers();
+    $('#btnLoc').textContent='Stop using GPS';
+    $('#locMsg').textContent='Your GPS position, accurate to about '+Math.round(p.acc)+' m.';
+    Object.keys(views).forEach(function(n){});
+  },function(msg){
+    watchP=null;S.paxDevice=false;$('#btnLoc').textContent='Use my phone GPS';
+    $('#locMsg').textContent='GPS is not available here ('+msg+'). The marker stays on the pickup stop. Open the downloaded file in a browser and allow location to use it.';
+  });
+}
+function setSrc(v){
+  S.src=v;
+  if(watchD!==null){navigator.geolocation.clearWatch(watchD);watchD=null}
+  if(v==='device'){
+    $('#dGpsMsg').textContent='Asking for your location...';
+    watchD=watchGPS(function(p){
+      setTaxi({lat:p.lat,lon:p.lon});
+      $('#dGpsMsg').textContent='Using device GPS, accurate to about '+Math.round(p.acc)+' m. Arrival is detected within 60 m of a stop.';
+      checkArrival();render();
+    },function(msg){
+      watchD=null;S.src='sim';$('#dSrc').value='sim';
+      $('#dGpsMsg').textContent='Device GPS is not available here ('+msg+'). Switched back to the simulated drive.';render();
+    });
+  }else{
+    $('#dGpsMsg').textContent='Simulated drive moves the taxi along the route at about 30 km/h, scaled by the speed.';
+  }
+  render();
+}
+
+/* ---------- ledger ---------- */
+function loadLedger(){try{var s=localStorage.getItem('miit-hostel-ledger');if(s){var a=JSON.parse(s);if(Array.isArray(a))S.ledger=a}}catch(e){}}
+function saveLedger(){try{localStorage.setItem('miit-hostel-ledger',JSON.stringify(S.ledger))}catch(e){}}
+function cell(tr,text,cls){var td=document.createElement('td');td.textContent=text;if(cls)td.className=cls;tr.appendChild(td);return td}
+function renderLedger(){
+  var tb=$('#ledgerBody');tb.textContent='';
+  var tot=0,card=0,wal=0;
+  S.ledger.forEach(function(e){
+    tot+=e.amount;if(e.method.indexOf('card')>-1)card+=e.amount;else wal+=e.amount;
+    var tr=document.createElement('tr');
+    var d=new Date(e.time);
+    cell(tr,d.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'}),'num');
+    cell(tr,e.from+' to '+e.to);cell(tr,String(e.seats),'num');
+    cell(tr,e.method.indexOf('card')>-1?"TnG card":e.method.replace('E-wallet (','').replace(')',''));
+    cell(tr,e.amount.toFixed(2),'r num');
+    tb.appendChild(tr);
+  });
+  if(!S.ledger.length){var tr=document.createElement('tr'),td=document.createElement('td');td.colSpan=5;td.className='empty';td.textContent='No paid trips yet. Book and pay for a trip in the Passenger tab.';tr.appendChild(td);tb.appendChild(tr)}
+  $('#sumTotal').textContent=rm(tot);$('#sumTrips').textContent=String(S.ledger.length);
+  $('#sumCard').textContent=rm(card);$('#sumWallet').textContent=rm(wal);
+}
+
+/* ---------- render ---------- */
+function setPMsg(text,cls){var m=$('#pMsg');m.textContent=text;m.className='msg'+(cls?' '+cls:'')}
+function etaMin(){
+  var t=S.trip;if(!t)return 0;
+  var km;
+  if(S.moving||S.remainingM>0)km=S.remainingM/1000;
+  else{var tgt=t.stage==='arriving'?t.from:t.to;km=hav(S.taxi,tgt)*1.3}
+  return Math.max(1,Math.round(km/30*60));
+}
+function render(){
+  var t=S.trip,st=t?t.stage:'idle';
+  var order=['requested','arriving','pay','ontrip','done'];
+  var idx=st==='paid'?3:order.indexOf(st);
+  $$('#steps li').forEach(function(li,i){li.className=(i<idx||st==='done'&&i<=4)?'done':(i===idx?'now':'')});
+  var msg='',cls='';
+  if(st==='idle')msg='Choose a pickup and drop-off stop.';
+  else if(st==='requested')msg=S.online?'Request sent. Waiting for the driver to accept.':'Request sent. No driver is online yet. Open the Driver tab and switch on Online for trips.';
+  else if(st==='arriving')msg='Taxi is on the way, about '+etaMin()+' min away.';
+  else if(st==='pay')msg='Taxi has arrived. Pay '+rm(t.fare)+' to board.';
+  else if(st==='paid')msg='Payment received. Boarding validated.';
+  else if(st==='ontrip')msg='On the way to '+t.to.short+', about '+etaMin()+' min left.';
+  else if(st==='done'){msg='Arrived at '+t.to.name+'. Thank you for riding.';cls='ok'}
+  else if(st==='declined'){msg='The driver could not take this trip. You were not charged.';cls='bad'}
+  if(!(cls==='bad'&&$('#pMsg').className.indexOf('bad')>-1&&st==='idle'))setPMsg(msg,cls);
+  var busy=activeTrip();
+  $('#pFrom').disabled=busy;$('#pTo').disabled=busy;$('#pSeats').disabled=busy;
+  $('#pBook').hidden=busy||st==='done'||st==='declined';$('#pBook').disabled=false;
+  $('#pCancel').hidden=!(st==='requested'||st==='arriving'||st==='pay');
+  $('#pNew').hidden=!(st==='done'||st==='declined');
+  $('#payBox').hidden=st!=='pay';
+  $('#cardBal').textContent=rm(S.card.balance);
+  $('#btnTap').disabled=S.payBusy;$('#btnWallet').disabled=S.payBusy;
+  var paid=t&&t.paid&&(st==='paid'||st==='ontrip'||st==='done');
+  $('#stub').hidden=!paid;
+  if(paid){
+    $('#stId').textContent='#'+t.id;$('#stRoute').textContent=t.from.short+' to '+t.to.short;
+    $('#stSeats').textContent=String(t.seats);$('#stMethod').textContent=t.paid.method;
+    $('#stTime').textContent=t.paid.at.toLocaleString([], {day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});
+    $('#stTotal').textContent=rm(t.fare);
+  }
+  /* driver */
+  $('#reqCard').hidden=st!=='requested';
+  if(st==='requested'){
+    $('#rqRoute').textContent=t.from.name+' to '+t.to.name;
+    $('#rqMeta').textContent=t.seats+(t.seats>1?' seats':' seat')+', '+t.km.toFixed(1)+' km, fare '+rm(t.fare);
+    $('#btnAccept').disabled=!S.online;
+    $('#rqHint').textContent=S.online?'':'Switch on Online for trips to accept.';
+  }
+  var ds='No active trip.';
+  if(st==='arriving')ds='Heading to '+t.from.short+' for pickup, about '+etaMin()+' min.';
+  else if(st==='pay')ds='At pickup. Waiting for the passenger to pay '+rm(t.fare)+'.';
+  else if(st==='paid')ds='Paid by '+t.paid.method+'. Boarding validated.';
+  else if(st==='ontrip')ds='Trip to '+t.to.short+', about '+etaMin()+' min left.';
+  else if(st==='done')ds='Trip complete. '+rm(t.fare)+' recorded.';
+  else if(st==='declined')ds='Request declined.';
+  $('#dStatus').textContent=ds;
+  var booked=(t&&['arriving','pay','paid','ontrip'].indexOf(st)>-1)?t.seats:0;
+  $$('#seatRow i').forEach(function(i,k){i.className=k<booked?'on':''});
+  $('#seatTxt').textContent=booked+' of '+MAX_SEATS+' seats booked';
+  var dev=S.src==='device';
+  $('#btnArrived').hidden=!(dev&&st==='arriving');
+  $('#btnStart').hidden=!(dev&&st==='paid');
+  $('#btnComplete').hidden=!(dev&&st==='ontrip');
+  $$('#stopEd input').forEach(function(i){i.disabled=busy});
+}
+
+/* ---------- fares tab ---------- */
+function renderMatrix(){
+  var m=$('#matrix');m.textContent='';
+  var thead=document.createElement('thead'),hr=document.createElement('tr');
+  var th0=document.createElement('th');th0.textContent='From \\ To';hr.appendChild(th0);
+  S.stops.forEach(function(s){var th=document.createElement('th');th.className='r';th.textContent=s.short;hr.appendChild(th)});
+  thead.appendChild(hr);m.appendChild(thead);
+  var tb=document.createElement('tbody');
+  S.stops.forEach(function(a){
+    var tr=document.createElement('tr');var h=document.createElement('th');h.textContent=a.short;tr.appendChild(h);
+    S.stops.forEach(function(b){
+      var td=document.createElement('td');td.className='r num';
+      if(a===b)td.textContent='-';
+      else{var km=estKm(a,b);td.textContent=rm(perSeat(km))+'  ('+km.toFixed(1)+' km)'}
+      tr.appendChild(td);
+    });
+    tb.appendChild(tr);
+  });
+  m.appendChild(tb);
+}
+function readTariff(){
+  var b=parseFloat($('#tBase').value),k=parseFloat($('#tKm').value),n=parseFloat($('#tMin').value);
+  if(isFinite(b)&&b>=0)S.tariff.base=b;if(isFinite(k)&&k>=0)S.tariff.perKm=k;if(isFinite(n)&&n>=0)S.tariff.min=n;
+  renderMatrix();quote();
+}
+function buildStopEditor(){
+  var host=$('#stopEd');host.textContent='';
+  S.stops.forEach(function(s,i){
+    var g=document.createElement('div');g.className='stopgrid';
+    function field(label,val,id,cls,type){
+      var l=document.createElement('label');l.className='f '+(cls||'');l.setAttribute('for',id);l.textContent=label;
+      var inp=document.createElement('input');inp.id=id;inp.type=type||'text';inp.value=val;if(type==='number')inp.step='0.0001';
+      l.appendChild(inp);g.appendChild(l);return inp;
+    }
+    var n=field('Name',s.name,'sn'+i,'nm'),la=field('Latitude',s.lat,'sa'+i,'','number'),lo=field('Longitude',s.lon,'so'+i,'','number');
+    function apply(){
+      var a=parseFloat(la.value),o=parseFloat(lo.value);
+      if(isFinite(a)&&a>=-90&&a<=90)s.lat=a;if(isFinite(o)&&o>=-180&&o<=180)s.lon=o;
+      if(n.value.trim()){s.name=n.value.trim();s.short=i===0?'MIIT':n.value.trim().split(/[ ,(]/)[0]+(n.value.trim().split(/[ ,(]/)[1]&&i>0?' '+n.value.trim().split(/[ ,(]/)[1]:'')}
+      pathCache={};doneKm={};
+      Object.keys(views).forEach(function(k){drawStops(views[k])});
+      fillSelects(true);renderMatrix();quote();prefetchAll();
+    }
+    [n,la,lo].forEach(function(e){e.addEventListener('change',apply)});
+    host.appendChild(g);
+  });
+}
+function fillSelects(keep){
+  var f=$('#pFrom').value,t=$('#pTo').value;
+  [$('#pFrom'),$('#pTo')].forEach(function(el){
+    el.textContent='';
+    S.stops.forEach(function(s){var o=document.createElement('option');o.value=s.id;o.textContent=s.name;el.appendChild(o)});
+  });
+  $('#pFrom').value=keep&&f?f:S.stops[0].id;
+  $('#pTo').value=keep&&t?t:S.stops[1].id;
+}
+
+/* ---------- tabs ---------- */
+var TABS=['passenger','driver','fares','assessment'];
+function showTab(name){
+  if(TABS.indexOf(name)<0)name='passenger';
+  TABS.forEach(function(t){$('#tab-'+t).hidden=t!==name});
+  $$('#tabs button').forEach(function(b){b.setAttribute('aria-selected',String(b.dataset.tab===name))});
+  if(name==='passenger')ensureView('p','#pMap');
+  if(name==='driver')ensureView('d','#dMap');
+  if(location.hash!=='#'+name){try{history.replaceState(null,'','#'+name)}catch(e){}}
+}
+
+/* ---------- init ---------- */
+function init(){
+  var seatsSel=$('#pSeats');for(var i=1;i<=MAX_SEATS;i++){var o=document.createElement('option');o.value=i;o.textContent=i;seatsSel.appendChild(o)}
+  fillSelects(false);
+  var f=STOP_BY($('#pFrom').value);S.pax={lat:f.lat,lon:f.lon};
+  loadLedger();renderLedger();buildStopEditor();renderMatrix();quote();render();
+  var wallets=['TnG eWallet','GrabPay','Boost','ShopeePay','MAE'],chips=$('#walletChips');
+  wallets.forEach(function(w){
+    var b=document.createElement('button');b.type='button';b.textContent=w;b.setAttribute('aria-pressed',String(w===S.wallet));
+    b.addEventListener('click',function(){S.wallet=w;$$('#walletChips button').forEach(function(x){x.setAttribute('aria-pressed',String(x===b))});if(S.trip&&S.trip.stage==='pay')prepPay()});
+    chips.appendChild(b);
+  });
+  $('#tabs').addEventListener('click',function(e){var b=e.target.closest('button[data-tab]');if(b)showTab(b.dataset.tab)});
+  window.addEventListener('hashchange',function(){showTab(location.hash.replace('#',''))});
+  ['#pFrom','#pTo','#pSeats'].forEach(function(s){$(s).addEventListener('change',function(){
+    if(!S.paxDevice&&!activeTrip()){var fr=STOP_BY($('#pFrom').value);S.pax={lat:fr.lat,lon:fr.lon};updateMarkers()}
+    var q=sel();if(q.from!==q.to)prefetch(q.from,q.to).then(quote);quote();
+    if($('#pMsg').className.indexOf('bad')>-1)setPMsg('Choose a pickup and drop-off stop.','');
+  })});
+  $('#pBook').addEventListener('click',requestRide);
+  $('#pCancel').addEventListener('click',cancelTrip);
+  $('#pNew').addEventListener('click',newTrip);
+  $('#btnLoc').addEventListener('click',togglePaxGPS);
+  $('#tabCard').addEventListener('click',function(){S.payTab='card';$('#tabCard').setAttribute('aria-selected','true');$('#tabWallet').setAttribute('aria-selected','false');$('#payCard').hidden=false;$('#payWallet').hidden=true});
+  $('#tabWallet').addEventListener('click',function(){S.payTab='wallet';$('#tabCard').setAttribute('aria-selected','false');$('#tabWallet').setAttribute('aria-selected','true');$('#payCard').hidden=true;$('#payWallet').hidden=false});
+  $('#btnTap').addEventListener('click',tapCard);
+  $('#btnWallet').addEventListener('click',approveWallet);
+  $$('.reload').forEach(function(b){b.addEventListener('click',function(){S.card.balance=Math.round((S.card.balance+parseFloat(b.dataset.amt))*100)/100;render()})});
+  $('#dOnline').addEventListener('change',function(){S.online=this.checked;render()});
+  $('#dSrc').addEventListener('change',function(){setSrc(this.value)});
+  $('#dSpeed').addEventListener('change',function(){S.speed=parseFloat(this.value)||8});
+  $('#btnAccept').addEventListener('click',acceptTrip);
+  $('#btnDecline').addEventListener('click',declineTrip);
+  $('#btnArrived').addEventListener('click',arrivedPickup);
+  $('#btnStart').addEventListener('click',startTrip);
+  $('#btnComplete').addEventListener('click',completeTrip);
+  $('#failNext').addEventListener('change',function(){S.failNext=this.checked});
+  $('#btnReset').addEventListener('click',function(){
+    stopMove();S.trip=null;S.routes={pickup:null,trip:null};S.taxi={lat:3.1600,lon:101.7025};S.ledger=[];S.card.balance=20;S.payBusy=false;
+    saveLedger();renderLedger();drawRoutes();
+    var fr=STOP_BY($('#pFrom').value);if(!S.paxDevice)S.pax={lat:fr.lat,lon:fr.lon};
+    updateMarkers();render();
+  });
+  ['#tBase','#tKm','#tMin'].forEach(function(s){$(s).addEventListener('input',readTariff)});
+  $$('.tc').forEach(function(s){s.addEventListener('change',function(){
+    var p=$$('.tc').filter(function(x){return x.value==='Pass'}).length;
+    $('#tcSummary').textContent=p+' of '+$$('.tc').length+' passed';
+  })});
+  showTab(location.hash.replace('#','')||'passenger');
+  prefetchAll();
+}
+init();
+})();
+</script>
+
+</body></html>
